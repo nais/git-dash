@@ -4,8 +4,6 @@ Compact, zero-framework HTML/CSS/JS dashboard for viewing recent commits across 
 
 ## Setup
 
-### Option A: Configure in the UI
-
 Click the top-left target badge (e.g. `nais ▾`), click **Configure**, or press `s`:
 - **Targets**: comma/newline-separated orgs, users, or specific repos (e.g. `nais, sechmann, navikt/naisdevice`).
 - **Branch scope**: **Default branch** (`main`/`master`) or **All branches** (scans active branches and dedupes by commit SHA).
@@ -19,20 +17,6 @@ Click the top-left target badge (e.g. `nais ▾`), click **Configure**, or press
 Choose the **Resource owner** and **Only select repositories** to limit access to the repositories you need. The link defaults to a 30-day expiration. Organizations may require approval or restrict PAT access.
 
 A fine-grained PAT grants private repository access under only one resource owner; it cannot cover private repos across multiple owners, and outside-collaborator access has limitations. Public repositories remain readable. Narrow your targets if needed rather than granting the broad read/write `repo` scope of a classic PAT. See [GitHub's PAT documentation](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens) for current limitations.
-
-### Option B: Local config file (gitignored)
-
-Create `config.local.js` using the read-only PAT above:
-
-```js
-window.NAIS_DASH_CONFIG = {
-  targets: "nais",
-  branchMode: "default",
-  token: "github_pat_REPLACE_WITH_YOUR_READ_ONLY_TOKEN",
-};
-```
-
-Keep this file private. It is gitignored, but any web server serving the dashboard can also serve this file; never deploy it with a real token.
 
 ## Run
 
@@ -52,7 +36,7 @@ Between full reconciliations:
 
 Every **15 minutes**, the next refresh reconciles the entire selected time window, replacing cached history and updating PR details even when branch heads are unchanged. Repositories missed by the recent-push listing or removed from account listings are reconciled then. A wider time window or an older cache also triggers a full fetch.
 
-Snapshots persist in `localStorage`, so they survive page reloads. Configure `autoRefreshSeconds` (default `30`, minimum `15`, or `0` to disable) and `cacheTtlMinutes` (default `15`, reconciliation interval) in `config.local.js`. The Refresh button and `r` always force a full reconciliation. Unauthenticated public preview remains manual and fetches its data afresh.
+Snapshots persist in `localStorage`, so they survive page reloads. Configure `autoRefreshSeconds` (default `30`, minimum `15`, or `0` to disable) and `cacheTtlMinutes` (default `15`, reconciliation interval) in `config.js` (non-secret defaults only; enter tokens through the UI). The Refresh button and `r` always force a full reconciliation. Unauthenticated public preview remains manual and fetches its data afresh.
 
 ## Shortcuts & URL / Search Qualifiers
 

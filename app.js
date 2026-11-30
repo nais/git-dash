@@ -186,12 +186,6 @@ function getToken() {
     return fromStorage;
   }
 
-  const fromConfig = (CFG.token || "").trim();
-  if (fromConfig) {
-    saveToken(fromConfig);
-    return fromConfig;
-  }
-
   return "";
 }
 
@@ -218,7 +212,7 @@ function clearToken() {
 }
 
 function updateSettingsBtnIndicator() {
-  const hasToken = Boolean(getCookie(TOKEN_COOKIE_KEY) || localStorage.getItem(TOKEN_STORAGE_KEY) || CFG.token);
+  const hasToken = Boolean(getCookie(TOKEN_COOKIE_KEY) || localStorage.getItem(TOKEN_STORAGE_KEY));
   els.settingsBtn.textContent = hasToken ? "Configure ✓" : "Configure";
   els.settingsBtn.classList.toggle("has-token", hasToken);
 }
@@ -513,9 +507,12 @@ function renderRow(c, multiOwner) {
   const defaultBranch = c.defaultBranch || "main";
   let branchHtml = "";
   if (state.branchMode === "all" && branches.length) {
-    const shown = branches.includes(defaultBranch) ? defaultBranch : branches[0];
-    const extra = branches.length > 1 ? ` +${branches.length - 1}` : "";
-    branchHtml = `<span class="branch-tag" title="Branches: ${esc(branches.join(", "))}">${esc(shown)}${extra}</span>`;
+    const orderedBranches = branches.includes(defaultBranch)
+      ? [defaultBranch, ...branches.filter((b) => b !== defaultBranch)]
+      : branches;
+    branchHtml = orderedBranches
+      .map((branch) => `<span class="branch-tag">${esc(branch)}</span>`)
+      .join(" ");
   }
 
   const prHtml =
