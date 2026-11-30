@@ -45,6 +45,9 @@ const els = {
 
 const state = {
   dataset: null,
+  visitBaseline: null,
+  visitScope: null,
+  newCommitKeys: new Set(),
   isFetching: false,
   autoRefreshTimer: null,
   autoRefreshFailures: 0,
@@ -485,6 +488,35 @@ function prepareDataset(ds) {
   return ds;
 }
 
+function commitIdentity(commit) {
+  return `${commit.fullRepo.toLowerCase()}:${commit.oid}`;
+}
+
+function commitVisitScope(dataset) {
+  return `${cacheKeyFor(dataset.targets.join(","), dataset.branchMode)}:${dataset.days}:${Boolean(dataset.isPublicFallback)}`;
+}
+
+function resetCommitVisit() {
+  state.newCommitKeys.clear();
+  state.visitBaseline = state.dataset
+    ? new Set(state.dataset.commits.map(commitIdentity))
+    : null;
+  state.visitScope = state.dataset ? commitVisitScope(state.dataset) : null;
+}
+
+function applyFetchedDataset(dataset) {
+  state.dataset = prepareDataset(dataset);
+  const scope = commitVisitScope(state.dataset);
+  if (!state.visitBaseline || state.visitScope !== scope) {
+    resetCommitVisit();
+    return;
+  }
+  // Keep the visit baseline fixed: unchanged polls must not clear unread markers.
+  state.newCommitKeys = new Set(
+    state.dataset.commits.map(commitIdentity).filter((key) => !state.visitBaseline.has(key))
+  );
+}
+
 function renderRow(c, multiOwner) {
   const authorDisplay = c.authorLogin || c.authorName;
   const authorTitle =
@@ -500,6 +532,10 @@ function renderRow(c, multiOwner) {
     ? `<img class="avatar" src="${esc(c.avatarUrl)}" alt="" loading="lazy" />`
     : "";
 
+  const isNew = state.newCommitKeys.has(commitIdentity(c));
+  const newHtml = isNew
+    ? `<span class="new-commit-tag" title="First seen during this tab visit">NEW</span>`
+    : "";
   const botHtml = c.isBot ? `<span class="bot-tag">bot</span>` : "";
   const privHtml = c.isPrivate ? `<span class="priv-tag" title="Private repository">priv</span>` : "";
 
@@ -542,7 +578,7 @@ function renderRow(c, multiOwner) {
       ? `<span class="owner-prefix">${esc(c.owner)}/</span>${esc(c.repo)}`
       : esc(c.repo);
 
-  return `<tr class="commit-row">
+  return `<tr class="commit-row${isNew ? " is-new" : ""}">
     <td class="cell-time" title="${esc(c.date)} (${fmtRelative(c.date)})">${esc(fmtTime(c.date))}</td>
     <td class="cell-repo">
       <a href="${esc(c.repoUrl)}" target="_blank" rel="noopener" title="${esc(c.fullRepo)} (${esc(branches.join(", ") || defaultBranch)})">${repoLabelHtml}</a>${privHtml}<button class="filter-chip" type="button" data-filter="repo:${esc(filterRepoVal)}" title="Filter to repo:${esc(filterRepoVal)}">⌖</button>
@@ -552,7 +588,7 @@ function renderRow(c, multiOwner) {
     </td>
     <td class="cell-sha"><a href="${esc(c.url)}" target="_blank" rel="noopener" title="${esc(c.oid)}">${esc(c.shortOid)}</a></td>
     <td class="cell-pr">${prHtml}</td>
-    <td class="cell-msg" title="${esc(fullMsg)}">${branchHtml}<a class="msg-link" href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.headline)}</a>${bodyHint}</td>
+    <td class="cell-msg" title="${esc(fullMsg)}">${newHtml}${branchHtml}<a class="msg-link" href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.headline)}</a>${bodyHint}</td>
     <td class="cell-stat">${statHtml}</td>
   </tr>`;
 }
@@ -596,7 +632,9 @@ function render() {
   const totalDel = filtered.reduce((s, c) => s + (c.deletions || 0), 0);
   const genLabel = ds.generatedAt ? ` · cached ${fmtRelative(ds.generatedAt)}` : "";
 
-  els.metaSummary.innerHTML = `${filtered.length}/${ds.commits.length} commits · ${uniqueRepos} repos · ${uniqueAuthors} authors · <span class="add">+${totalAdd}</span> <span class="del">-${totalDel}</span>${esc(genLabel)}`;
+  const newCount = filtered.filter((c) => state.newCommitKeys.has(commitIdentity(c))).length;
+  const newLabel = newCount ? ` · <span class="new-commit-summary">${newCount} new</span>` : "";
+  els.metaSummary.innerHTML = `${filtered.length}/${ds.commits.length} commits${newLabel} · ${uniqueRepos} repos · ${uniqueAuthors} authors · <span class="add">+${totalAdd}</span> <span class="del">-${totalDel}</span>${esc(genLabel)}`;
 
   els.collapseBtn.classList.toggle("hidden", state.groupBy === "none" || groups.length === 0);
   if (state.groupBy !== "none" && groups.length > 0) {
@@ -1277,7 +1315,7 @@ async function refreshCommits({ statusCb, forceFull = false } = {}) {
         showBanner(msg);
         statusCb?.(msg);
       }, state.dataset || loadCachedDataset(), forceFull);
-      state.dataset = prepareDataset(ds);
+      applyFetchedDataset(ds);
       saveCachedDataset(ds);
       showBanner("");
     } else {
@@ -1285,7 +1323,7 @@ async function refreshCommits({ statusCb, forceFull = false } = {}) {
         showBanner(msg);
         statusCb?.(msg);
       });
-      state.dataset = prepareDataset(preview);
+      applyFetchedDataset(preview);
       saveCachedDataset(preview);
       showBanner(
         "Showing unauthenticated public REST preview (default branch only, no ± stats or private repos). Click Configure to create a read-only personal access token."
@@ -1345,7 +1383,13 @@ function openSettingsDialog(hint = "") {
 
 /* ---------- Event Listeners ---------- */
 function bindEvents() {
-  document.addEventListener("visibilitychange", scheduleAutoRefresh);
+  document.addEventListener("visibilitychange", () => {
+    // Capture what was seen before leaving, including when a fetch is in flight.
+    // A fetch finishing while hidden can then mark unseen rows for the return visit.
+    if (document.hidden) resetCommitVisit();
+    else render();
+    scheduleAutoRefresh();
+  });
   window.addEventListener("online", scheduleAutoRefresh);
   window.addEventListener("offline", scheduleAutoRefresh);
 
@@ -1513,6 +1557,7 @@ function bindEvents() {
     } else {
       state.dataset = existingCache || null;
     }
+    if (changed) resetCommitVisit();
     render();
 
     const ok = await refreshCommits({
@@ -1535,6 +1580,7 @@ async function init() {
 
   if (cached) {
     state.dataset = cached;
+    resetCommitVisit();
     render();
 
     const ageMs = cached.generatedAt ? Date.now() - Date.parse(cached.generatedAt) : Infinity;

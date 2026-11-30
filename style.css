@@ -274,12 +274,19 @@ a:hover {
 }
 
 .status-banner {
-  flex-shrink: 0;
-  padding: 4px 10px;
+  position: fixed;
+  right: 12px;
+  bottom: 12px;
+  z-index: 20;
+  max-width: min(520px, calc(100vw - 24px));
+  padding: 8px 12px;
   font-size: 11.5px;
-  background: var(--accent-bg);
-  border-bottom: 1px solid var(--border);
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
   color: var(--fg);
+  overflow-wrap: anywhere;
 }
 
 /* Dense table */
@@ -337,6 +344,31 @@ a:hover {
 
 .commits-table tbody tr.commit-row td {
   border-bottom: 1px solid var(--border-subtle);
+}
+
+.commits-table tbody tr.commit-row.is-new {
+  background: var(--accent-bg);
+}
+
+.commits-table tbody tr.commit-row.is-new td:first-child {
+  box-shadow: inset 3px 0 var(--accent);
+}
+
+.new-commit-tag {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 0 4px;
+  border: 1px solid var(--accent);
+  border-radius: 3px;
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 600;
+}
+
+.new-commit-summary {
+  color: var(--accent);
+  font-weight: 600;
 }
 
 .commits-table td {

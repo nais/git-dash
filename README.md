@@ -38,6 +38,12 @@ Every **15 minutes**, the next refresh reconciles the entire selected time windo
 
 Snapshots persist in `localStorage`, so they survive page reloads. Configure `autoRefreshSeconds` (default `30`, minimum `15`, or `0` to disable) and `cacheTtlMinutes` (default `15`, reconciliation interval) in `config.js` (non-secret defaults only; enter tokens through the UI). The Refresh button and `r` always force a full reconciliation. Unauthenticated public preview remains manual and fetches its data afresh.
 
+## New commits
+
+Commits first seen after a successful refresh get a tinted row, a **NEW** badge, and a count in the summary (respecting current filters). Markers persist across polls during the current tab visit. Leaving the tab resets the baseline, so returning highlights commits fetched since you left. Failed refreshes leave existing markers intact.
+
+The initial dataset is not marked new. Switching targets or branch scope, expanding the fetched history window, or switching between public preview and authenticated data resets the baseline. Markers are not persisted across page reloads.
+
 ## Shortcuts & URL / Search Qualifiers
 
 - `/` — focus filter (`Esc` clears)
